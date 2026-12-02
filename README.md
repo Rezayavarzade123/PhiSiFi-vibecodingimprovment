@@ -62,8 +62,10 @@ Please check the legal regulations in your country before using it. You are resp
    | Upload Speed | `921600` (`115200` if the upload fails) |
 
 6. Select the port under `Tools` -> `Port` and click **Upload**.
-7. Open the serial monitor at **115200 baud**. After the reset you should see the `PhiSiFi 1.1.1`
-   banner, the scan results, and the access point coming up.
+7. Open the serial monitor at **115200 baud**. After the reset you should see exactly one banner
+   line, `PhiSiFi 1.1.1 - access point rescue firmware`, and nothing else while the device idles —
+   the network list lives in the web UI, not on the serial port. Build with `PHISIFI_DEBUG=1` if you
+   want the per-2-second link state and deauth summaries while testing.
 
 For the record, the build CI produces puts **295 KB of code in flash** (`IROM 294896`, about 28% of
 the 1 MB application slot) and uses **36 KB of the 80 KB RAM (45%)**, attempt log included. IRAM sits
@@ -86,7 +88,7 @@ immediately. CI compiles this configuration as a best-effort job; core 3.x remai
 
 ### First boot checklist
 
-1. **Serial:** the `PhiSiFi 1.1.1` banner, then the AP name `WiPhi_34732` and a network scan.
+1. **Serial:** the single `PhiSiFi 1.1.1 - access point rescue firmware` line, then silence.
 2. **Portal:** join `WiPhi_34732` (password `d347h320`) and open `http://192.168.4.1/`; the captive
    portal page appears.
 3. **Admin:** open `http://192.168.4.1/admin` and log in as `admin` / `d347h320` (the browser shows a
@@ -98,6 +100,17 @@ immediately. CI compiles this configuration as a best-effort job; core 3.x remai
 6. **Wrong password:** repeat with a wrong password; the attempt is logged as `wrong` (`unreachable`
    if the target is out of range or on 5 GHz).
 7. **Clear:** **Clear captured passwords** empties the table without a reboot.
+
+### If the upload or the first boot fails
+
+| Symptom | Cause and fix |
+| --- | --- |
+| No port under `Tools` -> `Port` | Missing USB-serial driver. Most NodeMCUs use a **CH340** chip (some use CP2102); install that driver, then replug. On Linux add yourself to `dialout` and log in again. |
+| `Failed to connect to ESP8266` / `espcomm_open failed` | Hold **FLASH** (GPIO0) while clicking Upload, or drop **Upload Speed** to `115200`. Some boards need a tap on **RST** instead. |
+| Upload works, monitor shows garbage | Wrong baud rate — it must be `115200`. |
+| No `WiPhi_34732` network appears | The board is browning out: use another USB port/cable without a hub, or power it from a proper 5 V supply. Also check the serial banner appeared at all. |
+| Portal does not pop up automatically | Open `http://192.168.4.1/` manually. Captive-portal detection depends on the DNS server the firmware starts, and some phones need `http://` typed explicitly. |
+| Admin login keeps re-prompting | Clear the saved credentials for `192.168.4.1` in the browser; the Digest realm is `PhiSiFi Admin`. |
 
 Point 5 and 6 are the whole capture path, and they can be run against a phone hotspot you create —
 no need to touch anyone else's network.
