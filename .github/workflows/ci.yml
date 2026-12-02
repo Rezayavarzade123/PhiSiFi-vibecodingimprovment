@@ -27,8 +27,11 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y cppcheck
 
+      # Findings are echoed as workflow annotations, because the raw job log is
+      # not always retrievable through the API.
       - name: Analyse host-testable sources
         run: |
+          set +e
           cppcheck \
             --enable=warning,performance,portability \
             --error-exitcode=1 \
@@ -36,7 +39,15 @@ jobs:
             --suppress=missingIncludeSystem \
             --std=c++11 \
             --quiet \
-            phisifi_core.cpp tests/test_phisifi_core.cpp
+            --template=gcc \
+            phisifi_core.cpp tests/test_phisifi_core.cpp 2>&1 | tee /tmp/cppcheck.log
+          status=${PIPESTATUS[0]}
+          while IFS= read -r line; do
+            if [ -n "$line" ]; then
+              echo "::error::$line"
+            fi
+          done < /tmp/cppcheck.log
+          exit "$status"
 
   arduino-compile:
     name: Compile ESP8266 sketch
@@ -54,29 +65,34 @@ jobs:
           arduino-cli core install esp8266:esp8266@3.1.2 \
             --additional-urls https://arduino.esp8266.com/stable/package_esp8266com_index.json
 
+      # arduino-cli requires the sketch folder to be named after the .ino file.
       - name: Stage sketches (default and debug builds)
         run: |
           rm -rf /tmp/phisifi-default /tmp/phisifi-debug
-          mkdir -p /tmp/phisifi-default /tmp/phisifi-debug
+          mkdir -p /tmp/phisifi-default/ESP8266_PhiSiFi /tmp/phisifi-debug/ESP8266_PhiSiFi
 
-          cp ESP8266_PhiSiFi.ino phisifi_core.h phisifi_core.cpp /tmp/phisifi-default/
-          cp ESP8266_PhiSiFi.ino phisifi_core.h phisifi_core.cpp /tmp/phisifi-debug/
+          cp ESP8266_PhiSiFi.ino phisifi_core.h phisifi_core.cpp /tmp/phisifi-default/ESP8266_PhiSiFi/
+          cp ESP8266_PhiSiFi.ino phisifi_core.h phisifi_core.cpp /tmp/phisifi-debug/ESP8266_PhiSiFi/
 
-          sed -i 's/^#define PHISIFI_DEBUG 0$/#define PHISIFI_DEBUG 1/' /tmp/phisifi-debug/ESP8266_PhiSiFi.ino
+          sed -i 's/^#define PHISIFI_DEBUG 0$/#define PHISIFI_DEBUG 1/' \
+            /tmp/phisifi-debug/ESP8266_PhiSiFi/ESP8266_PhiSiFi.ino
           # The debug build must actually differ, otherwise this job proves nothing.
-          ! diff -q /tmp/phisifi-default/ESP8266_PhiSiFi.ino /tmp/phisifi-debug/ESP8266_PhiSiFi.ino
+          ! diff -q /tmp/phisifi-default/ESP8266_PhiSiFi/ESP8266_PhiSiFi.ino \
+                    /tmp/phisifi-debug/ESP8266_PhiSiFi/ESP8266_PhiSiFi.ino
 
       - name: Compile default configuration
         run: |
           for board in generic nodemcuv2; do
             echo "::group::esp8266:esp8266:$board"
-            arduino-cli compile --fqbn "esp8266:esp8266:$board" --warnings all /tmp/phisifi-default
+            arduino-cli compile --fqbn "esp8266:esp8266:$board" --warnings all \
+              /tmp/phisifi-default/ESP8266_PhiSiFi
             echo "::endgroup::"
           done
 
       - name: Compile with PHISIFI_DEBUG=1
         run: |
-          arduino-cli compile --fqbn esp8266:esp8266:generic --warnings all /tmp/phisifi-debug
+          arduino-cli compile --fqbn esp8266:esp8266:generic --warnings all \
+            /tmp/phisifi-debug/ESP8266_PhiSiFi
 
   deauther-core-compile:
     name: Compile with the deauther core (best effort)
@@ -98,8 +114,11 @@ jobs:
       - name: Stage sketch
         run: |
           rm -rf /tmp/phisifi-deauther
-          mkdir -p /tmp/phisifi-deauther
-          cp ESP8266_PhiSiFi.ino phisifi_core.h phisifi_core.cpp /tmp/phisifi-deauther/
+          mkdir -p /tmp/phisifi-deauther/ESP8266_PhiSiFi
+          cp ESP8266_PhiSiFi.ino phisifi_core.h phisifi_core.cpp /tmp/phisifi-deauther/ESP8266_PhiSiFi/
+          # That core predates ESP8266 3.x, so build the opt-out variant.
+          sed -i '1i #define PHISIFI_NO_WRONG_PASSWORD_STATUS 1' \
+            /tmp/phisifi-deauther/ESP8266_PhiSiFi/ESP8266_PhiSiFi.ino
 
       - name: Compile for the first deauther board that is installed
         run: |
@@ -109,7 +128,23 @@ jobs:
             exit 0
           fi
           echo "Compiling for $fqbn"
-          arduino-cli compile --fqbn "$fqbn" --warnings all /tmp/phisifi-deauther
+          set +e
+          output="$(arduino-cli compile --fqbn "$fqbn" --warnings all \
+            /tmp/phisifi-deauther/ESP8266_PhiSiFi 2>&1)"
+          status=$?
+          errors="$(printf '%s\n' "$output" | grep -iE 'error:|undefined reference|No such file' | head -n 20)"
+          if [ -n "$errors" ]; then
+            printf '%s\n' "$errors" | while IFS= read -r line; do
+              echo "::error::deauther core: $line"
+            done
+          else
+            printf '%s\n' "$output" | tail -n 20 | while IFS= read -r line; do
+              if [ -n "$line" ]; then
+                echo "::error::deauther core: $line"
+              fi
+            done
+          fi
+          exit "$status"
 
   docs:
     name: UI preview is in sync

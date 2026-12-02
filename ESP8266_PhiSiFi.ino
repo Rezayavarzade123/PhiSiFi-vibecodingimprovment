@@ -11,6 +11,14 @@ extern "C" {
 #include "user_interface.h"
 }
 
+// WL_WRONG_PASSWORD only exists in the 3.x core. Builds against the 2.x core
+// (or a fork such as the deauther core) must define this to 1; the wrong
+// password is then classified by the verification timeout instead. The value
+// cannot be probed: in 2.x the number 6 means WL_WIFI_OFF.
+#ifndef PHISIFI_NO_WRONG_PASSWORD_STATUS
+#define PHISIFI_NO_WRONG_PASSWORD_STATUS 0
+#endif
+
 // ---------------------------------------------------------------------------
 // Compile-time configuration. Defaults preserve the original behaviour.
 // ---------------------------------------------------------------------------
@@ -227,8 +235,11 @@ bool bssidUnset(const uint8_t *bssid) {
 
 void clearArray() {
   for (int i = 0; i < PHISIFI_MAX_NETWORKS; i++) {
-    _Network empty = {};
-    _networks[i] = empty;
+    // Explicit per-member reset: aggregate {} initialisation warns under the
+    // stricter boards (the deauther core builds with -Werror).
+    _networks[i].ssid = "";
+    _networks[i].ch = 0;
+    memset(_networks[i].bssid, 0, sizeof(_networks[i].bssid));
   }
 }
 
@@ -390,14 +401,16 @@ void updateScan() {
   if (n > 0) {
     clearArray();
     for (int i = 0; i < n && i < PHISIFI_MAX_NETWORKS; ++i) {
-      _Network network = {};
+      _Network &network = _networks[i];
       network.ssid = WiFi.SSID(i);
+      network.ch = WiFi.channel(i);
+
       const uint8_t *bssid = WiFi.BSSID(i);
       if (bssid != nullptr) {
         memcpy(network.bssid, bssid, 6);
+      } else {
+        memset(network.bssid, 0, sizeof(network.bssid));
       }
-      network.ch = WiFi.channel(i);
-      _networks[i] = network;
     }
     reconcileSelection();
   } else {
@@ -504,13 +517,20 @@ void updateVerification() {
       }
 
       const wl_status_t status = WiFi.status();
+
+      // Some cores report a dedicated wrong-password status; older ones do not.
+      bool wrongPasswordReported = false;
+#if !PHISIFI_NO_WRONG_PASSWORD_STATUS
+      wrongPasswordReported = (status == WL_WRONG_PASSWORD);
+#endif
+
       if (status == WL_CONNECTED) {
         if (connectedToSelectedNetwork()) {
           succeedVerification();
         } else {
           failVerification(FailReason::WrongPassword);
         }
-      } else if (status == WL_WRONG_PASSWORD) {
+      } else if (wrongPasswordReported) {
         failVerification(FailReason::WrongPassword);
       } else if (status == WL_CONNECT_FAILED || status == WL_NO_SSID_AVAIL) {
         failVerification(FailReason::Unreachable);

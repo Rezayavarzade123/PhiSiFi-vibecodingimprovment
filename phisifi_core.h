@@ -170,7 +170,9 @@ inline bool sameAttempt(const AttemptRecord &record, const char *ssid,
 template <std::size_t Capacity>
 class AttemptLog {
  public:
-  AttemptLog() : count_(0) {}
+  // Value-initialise the storage so no attempt record is ever
+  // reported as uninitialised (and never holds a stale secret).
+  AttemptLog() : entries_(), count_(0) {}
 
   void clear() { count_ = 0; }
 
