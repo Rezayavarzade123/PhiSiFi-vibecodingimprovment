@@ -38,8 +38,8 @@ Please check the legal regulations in your country before using it. You are resp
 
 * An ESP8266 board with 4 MB of flash: a NodeMCU (ESP-12E), a Wemos D1 mini or a DSTIKE deauther all
   work. CI compiles the firmware for `esp8266:esp8266:nodemcuv2` and `esp8266:esp8266:generic`.
-* ESP8266 core **3.1.2**, the version CI builds against. The Spacehuhn deauther package also works
-  when you opt out of the 3.x-only status, see below.
+* ESP8266 core **3.0 or newer** (CI builds **3.1.2**). Core 2.x cannot compile this firmware: it has
+  no Digest authentication, no `WL_WRONG_PASSWORD` status and no `ESP.random()`.
 * A 2.4 GHz WiFi network **you own** to test with (the ESP8266 has no 5 GHz radio).
 * Arduino IDE, and a serial monitor at **115200 baud** for the status output.
 
@@ -73,18 +73,35 @@ at 91%, which is normal for this core — the Wi-Fi stack reserves most of it. E
 these figures as CI annotations, so you can check the headroom after changing `PHISIFI_MAX_NETWORKS`
 or `PHISIFI_MAX_ATTEMPTS`.
 
-### Spacehuhn deauther board package (alternative)
+### Using the Spacehuhn deauther board package
 
-Only needed if that package is already installed. It ships ESP8266 core 2.x, which has no
-`WL_WRONG_PASSWORD` status, so put this line at the very top of `ESP8266_PhiSiFi.ino` before
-uploading:
+It is **not required**, and whether it works depends on how recent your copy is. The package is
+versioned after ESP8266 core 2.7.5, and only builds that already carry the 3.x APIs (Digest
+authentication, `ESP.random()`) can compile this firmware at all — and none of them have the
+`WL_WRONG_PASSWORD` status. For such a build, put this line at the very top of
+`ESP8266_PhiSiFi.ino`:
 
 ```cpp
 #define PHISIFI_NO_WRONG_PASSWORD_STATUS 1
 ```
 
-A wrong password is then reported when `PHISIFI_VERIFY_TIMEOUT_MS` expires (15 s) instead of
-immediately. CI compiles this configuration as a best-effort job; core 3.x remains the tested path.
+A wrong password is then classified when `PHISIFI_VERIFY_TIMEOUT_MS` expires (15 s) instead of
+immediately. CI compiles this combination as a best-effort job.
+
+If the build stops with any of these, your deauther copy predates the 3.x APIs:
+
+```
+'WL_WRONG_PASSWORD' was not declared in this scope
+'class ESP8266WebServer' has no member named 'authenticate'
+'class ESP8266WebServer' has no member named 'requestAuthentication'
+'DIGEST_AUTH' was not declared in this scope
+'class ESP8266WiFiClass' has no member named 'setAutoConnect'
+'class EspClass' has no member named 'random'
+```
+
+Install the **official esp8266 package (3.1.2)**, select `NodeMCU 1.0 (ESP-12E Module)` from *that*
+package and upload. Nothing is lost by dropping the deauther package: deauth injection goes through
+`wifi_send_pkt_freedom()`, which the official core provides.
 
 ### First boot checklist
 
@@ -111,6 +128,7 @@ immediately. CI compiles this configuration as a best-effort job; core 3.x remai
 | No `WiPhi_34732` network appears | The board is browning out: use another USB port/cable without a hub, or power it from a proper 5 V supply. Also check the serial banner appeared at all. |
 | Portal does not pop up automatically | Open `http://192.168.4.1/` manually. Captive-portal detection depends on the DNS server the firmware starts, and some phones need `http://` typed explicitly. |
 | Admin login keeps re-prompting | Clear the saved credentials for `192.168.4.1` in the browser; the Digest realm is `PhiSiFi Admin`. |
+| Compile errors about `WL_WRONG_PASSWORD`, `authenticate`, `requestAuthentication`, `DIGEST_AUTH`, `setAutoConnect` or `ESP.random` | Your core is an old 2.x, usually because a **deauther** board is selected in `Tools` -> `Board`. Install the official esp8266 3.1.2 package and select `NodeMCU 1.0 (ESP-12E Module)` from that package — see [Using the Spacehuhn deauther board package](#using-the-spacehuhn-deauther-board-package). |
 
 Point 5 and 6 are the whole capture path, and they can be run against a phone hotspot you create —
 no need to touch anyone else's network.
@@ -139,7 +157,7 @@ The defaults match the original firmware. Override them at the top of `ESP8266_P
 | `PHISIFI_AUTH_LOCKOUT_MS` | `60000` | Admin lockout duration |
 | `PHISIFI_ENABLE_PROMISCUOUS` | `0` | Enables promiscuous mode; not needed for packet injection |
 | `PHISIFI_DEBUG` | `0` | Verbose serial output (deauth packet summaries, per-2-second link state) |
-| `PHISIFI_NO_WRONG_PASSWORD_STATUS` | `0` | Build against the 2.x core (or the deauther core), which has no `WL_WRONG_PASSWORD`; the wrong password is then classified by the timeout instead |
+| `PHISIFI_NO_WRONG_PASSWORD_STATUS` | `0` | Only for a 3.x-derived fork that dropped `WL_WRONG_PASSWORD`; a wrong password is then classified by the timeout instead of immediately |
 
 Change the default AP/admin credentials before using the device outside an isolated lab.
 
