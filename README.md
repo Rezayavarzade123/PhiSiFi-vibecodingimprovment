@@ -2,12 +2,12 @@
 
 <p align="center">
 <a href="https://github.com/p3tr0s/PhiSiFi/"><img title="Tool" src="https://img.shields.io/badge/Tool-PhiSiFi-green"></a>
-<img title="Version" alt="Version" src="https://img.shields.io/badge/Version-1.1.0-green">
+<img title="Version" alt="Version" src="https://img.shields.io/badge/Version-1.1.1-green">
 <img title="Support" alt="Support" src="https://img.shields.io/badge/Support-No-red">
 <img title="Licence" alt="MIT" src="https://img.shields.io/badge/Licence-MIT-blue">
 </p>
 <p align="center">
-<sub>Firmware <code>1.1.0</code> &middot; see <a href="CHANGELOG.md">CHANGELOG.md</a> for the full list of changes</sub>
+<sub>Firmware <code>1.1.1</code> &middot; see <a href="CHANGELOG.md">CHANGELOG.md</a> for the full list of changes</sub>
 </p>
 
 ## A franken baby of [M1z23R/ESP8266-EvilTwin](https://github.com/M1z23R/ESP8266-EvilTwin) and [adamff1/ESP8266-Captive-Portal](https://github.com/adamff1/ESP8266-Captive-Portal).
@@ -58,7 +58,7 @@ The defaults match the original firmware. Override them at the top of `ESP8266_P
 
 | Macro | Default | Purpose |
 | --- | --- | --- |
-| `PHISIFI_VERSION` | `1.1.0` | Version shown on serial and in the admin panel |
+| `PHISIFI_VERSION` | `1.1.1` | Version shown on serial and in the admin panel |
 | `PHISIFI_AP_SSID` | `WiPhi_34732` | Operator access-point name |
 | `PHISIFI_AP_PASSWORD` | `d347h320` | Operator access-point password (minimum 8 characters) |
 | `PHISIFI_ADMIN_USER` | `admin` | Admin web-interface username |

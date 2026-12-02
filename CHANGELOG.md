@@ -4,6 +4,29 @@ All notable changes to this fork of [PhiSiFi](https://github.com/p3tr0s/PhiSiFi)
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.1] - 2026-12-02
+
+Patch release for the build and CI side only: the firmware behaves exactly as 1.1.0.
+
+### Added
+
+- `PHISIFI_NO_WRONG_PASSWORD_STATUS` (default `0`) so the sketch also builds against the ESP8266
+  core 2.x and forks such as the deauther core, which have no `WL_WRONG_PASSWORD` status. When it
+  is set, a wrong password is classified by the verification timeout instead of immediately.
+
+### Fixed
+
+- CI never reached the compiler: `arduino-cli` requires the sketch folder to be named after the
+  `.ino` file, so the staged builds were rejected before compiling. The sketch now builds for
+  `esp8266:esp8266:generic` and `nodemcuv2`, with and without `PHISIFI_DEBUG=1`, and against the
+  deauther core.
+- Deauther-core build failed on `WL_WRONG_PASSWORD` and on `-Wmissing-field-initializers` warnings
+  in the scan code; scan entries are now reset member by member.
+- Capture-log storage is value-initialised, so no attempt record is ever reported as uninitialised
+  and no secret lingers in a freed slot.
+- Analyser findings and compiler errors are echoed as workflow annotations, so a failed job can be
+  read from the checks API even when the log archive is not retrievable.
+
 ## [1.1.0] - 2026-12-02
 
 Hardening and usability pass over the original firmware. The attacks themselves are unchanged: the
@@ -73,4 +96,5 @@ captured passwords against the real network.
 `2086256` — last upstream commit of the base firmware that this fork starts from
 (p3tr0s/PhiSiFi). See the [UI preview](docs/ui-preview.html) for a screen-by-screen comparison.
 
-[1.1.0]: https://github.com/Rezayavarzade123/PhiSiFi-vibecodingimprovment/compare/20862560ed76fbe2556b1132f99553c953ea6b38...HEAD
+[1.1.1]: https://github.com/Rezayavarzade123/PhiSiFi-vibecodingimprovment/compare/v1.1.0...v1.1.1
+[1.1.0]: https://github.com/Rezayavarzade123/PhiSiFi-vibecodingimprovment/compare/20862560ed76fbe2556b1132f99553c953ea6b38...v1.1.0

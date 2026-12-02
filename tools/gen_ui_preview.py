@@ -22,6 +22,16 @@ BEFORE_REF = os.environ.get("PHISIFI_BEFORE_REF",
 AFTER_SRC = os.path.join(ROOT, "ESP8266_PhiSiFi.ino")
 OUT = os.path.join(ROOT, "docs", "ui-preview.html")
 
+
+def firmware_version():
+    """Read PHISIFI_VERSION from the sketch so the preview never goes stale."""
+    try:
+        with open(AFTER_SRC, encoding="utf-8") as handle:
+            match = re.search(r'#define\s+PHISIFI_VERSION\s+"([^"]+)"', handle.read())
+    except OSError:
+        return "dev"
+    return match.group(1) if match else "dev"
+
 ESC = {"n": "\n", "t": "\t", '"': '"', "'": "'", "\\": "\\"}
 
 
@@ -252,7 +262,7 @@ def admin_page(version, deauthing, hotspot, captured, target_selected,
               "scan. Refresh the scan and select it again.</p>")
     if captured:
         h += attempts_block()
-    return (h + "<p style='color:#777;font-size:12px'>PhiSiFi 1.1.0</p>"
+    return (h + "<p style='color:#777;font-size:12px'>PhiSiFi " + firmware_version() + "</p>"
             "</div></body></html>")
 
 

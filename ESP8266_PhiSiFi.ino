@@ -24,7 +24,7 @@ extern "C" {
 // ---------------------------------------------------------------------------
 
 #ifndef PHISIFI_VERSION
-#define PHISIFI_VERSION "1.1.0"
+#define PHISIFI_VERSION "1.1.1"
 #endif
 
 #ifndef PHISIFI_AP_SSID
