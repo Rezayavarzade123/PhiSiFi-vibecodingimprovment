@@ -1,0 +1,133 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  host-tests:
+    name: Host unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Clean build artifacts
+        run: make clean
+      - name: Run host tests
+        run: make test
+
+  static-analysis:
+    name: Static analysis
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install cppcheck
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cppcheck
+
+      - name: Analyse host-testable sources
+        run: |
+          cppcheck \
+            --enable=warning,performance,portability \
+            --error-exitcode=1 \
+            --inline-suppr \
+            --suppress=missingIncludeSystem \
+            --std=c++11 \
+            --quiet \
+            phisifi_core.cpp tests/test_phisifi_core.cpp
+
+  arduino-compile:
+    name: Compile ESP8266 sketch
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Arduino CLI
+        uses: arduino/setup-arduino-cli@v2.1.0
+
+      - name: Install ESP8266 core
+        run: |
+          arduino-cli core update-index \
+            --additional-urls https://arduino.esp8266.com/stable/package_esp8266com_index.json
+          arduino-cli core install esp8266:esp8266@3.1.2 \
+            --additional-urls https://arduino.esp8266.com/stable/package_esp8266com_index.json
+
+      - name: Stage sketches (default and debug builds)
+        run: |
+          rm -rf /tmp/phisifi-default /tmp/phisifi-debug
+          mkdir -p /tmp/phisifi-default /tmp/phisifi-debug
+
+          cp ESP8266_PhiSiFi.ino phisifi_core.h phisifi_core.cpp /tmp/phisifi-default/
+          cp ESP8266_PhiSiFi.ino phisifi_core.h phisifi_core.cpp /tmp/phisifi-debug/
+
+          sed -i 's/^#define PHISIFI_DEBUG 0$/#define PHISIFI_DEBUG 1/' /tmp/phisifi-debug/ESP8266_PhiSiFi.ino
+          # The debug build must actually differ, otherwise this job proves nothing.
+          ! diff -q /tmp/phisifi-default/ESP8266_PhiSiFi.ino /tmp/phisifi-debug/ESP8266_PhiSiFi.ino
+
+      - name: Compile default configuration
+        run: |
+          for board in generic nodemcuv2; do
+            echo "::group::esp8266:esp8266:$board"
+            arduino-cli compile --fqbn "esp8266:esp8266:$board" --warnings all /tmp/phisifi-default
+            echo "::endgroup::"
+          done
+
+      - name: Compile with PHISIFI_DEBUG=1
+        run: |
+          arduino-cli compile --fqbn esp8266:esp8266:generic --warnings all /tmp/phisifi-debug
+
+  deauther-core-compile:
+    name: Compile with the deauther core (best effort)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Arduino CLI
+        uses: arduino/setup-arduino-cli@v2.1.0
+
+      - name: Install Spacehuhn deauther package
+        run: |
+          arduino-cli core update-index \
+            --additional-urls https://raw.githubusercontent.com/SpacehuhnTech/arduino/main/package_spacehuhn_index.json
+          arduino-cli core install deauther:esp8266 \
+            --additional-urls https://raw.githubusercontent.com/SpacehuhnTech/arduino/main/package_spacehuhn_index.json
+
+      - name: Stage sketch
+        run: |
+          rm -rf /tmp/phisifi-deauther
+          mkdir -p /tmp/phisifi-deauther
+          cp ESP8266_PhiSiFi.ino phisifi_core.h phisifi_core.cpp /tmp/phisifi-deauther/
+
+      - name: Compile for the first deauther board that is installed
+        run: |
+          fqbn="$(arduino-cli board listall | grep -iE 'deauther|dstike' | head -n1 | awk '{print $NF}')"
+          if [ -z "$fqbn" ]; then
+            echo "No deauther board in the installed package; skipping."
+            exit 0
+          fi
+          echo "Compiling for $fqbn"
+          arduino-cli compile --fqbn "$fqbn" --warnings all /tmp/phisifi-deauther
+
+  docs:
+    name: UI preview is in sync
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      - name: Byte-compile the generator
+        run: python3 -m py_compile tools/gen_ui_preview.py
+
+      - name: Regenerate the preview
+        run: python3 tools/gen_ui_preview.py
+
+      - name: Fail when the committed preview is stale
+        run: git diff --exit-code -- docs/ui-preview.html
