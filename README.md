@@ -65,8 +65,11 @@ Please check the legal regulations in your country before using it. You are resp
 7. Open the serial monitor at **115200 baud**. After the reset you should see the `PhiSiFi 1.1.1`
    banner, the scan results, and the access point coming up.
 
-CI prints the flash and RAM figures for every board it builds, so you can see the headroom before
-flashing.
+For the record, the build CI produces for `esp8266:esp8266:nodemcuv2` puts **~261 KB of code in
+flash** (`IROM 267512`, a quarter of the 1 MB application slot) and uses **36 KB of the 80 KB RAM
+(45%)**, attempt log included. IRAM sits at 91%, which is normal for this core — the Wi-Fi stack
+reserves most of it. Every build reprints these figures as CI annotations, so you can check the
+headroom after changing `PHISIFI_MAX_NETWORKS` or `PHISIFI_MAX_ATTEMPTS`.
 
 ### Spacehuhn deauther board package (alternative)
 

@@ -96,11 +96,12 @@ jobs:
           for board in generic nodemcuv2; do
             log="/tmp/build-$board.log"
             if [ -f "$log" ]; then
-              sed -n '/Sketch uses/,+12p' "$log" | while IFS= read -r line; do
-                if [ -n "$line" ]; then
-                  echo "::notice title=esp8266:$board::$line"
-                fi
-              done
+              grep -E "SEGMENT|DATA |RODATA|BSS|IROM|IRAM|Variables and constants in RAM" "$log" |
+                while IFS= read -r line; do
+                  if [ -n "$line" ]; then
+                    echo "::notice title=esp8266:$board::$line"
+                  fi
+                done
             fi
           done
 
