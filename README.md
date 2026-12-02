@@ -1,8 +1,13 @@
 # PhiSiFi
+
 <p align="center">
 <a href="https://github.com/p3tr0s/PhiSiFi/"><img title="Tool" src="https://img.shields.io/badge/Tool-PhiSiFi-green"></a>
-<img title="Version" src="https://img.shields.io/badge/Version-1.0-green">
-<img title="Support" src="https://img.shields.io/badge/Support-No-red">
+<img title="Version" alt="Version" src="https://img.shields.io/badge/Version-1.1.0-green">
+<img title="Support" alt="Support" src="https://img.shields.io/badge/Support-No-red">
+<img title="Licence" alt="MIT" src="https://img.shields.io/badge/Licence-MIT-blue">
+</p>
+<p align="center">
+<sub>Firmware <code>1.1.0</code> &middot; see <a href="CHANGELOG.md">CHANGELOG.md</a> for the full list of changes</sub>
 </p>
 
 ## A franken baby of [M1z23R/ESP8266-EvilTwin](https://github.com/M1z23R/ESP8266-EvilTwin) and [adamff1/ESP8266-Captive-Portal](https://github.com/adamff1/ESP8266-Captive-Portal).
@@ -11,46 +16,232 @@
 
 It uses an ESP8266 to attack a WiFi network using Deauther && || Evil-Twin AP method.
 
-## FEATURES :
-* Deauthentication of a target WiFi access point
-* Evil-Twin AP to capture passwords with password verification against the og access point
-* It can do both attacks at the same time, no toggling of the deauther is required. 
+## Features
 
-## DISCLAIMER
+* Deauthentication of a target WiFi access point
+* Evil-Twin AP to capture passwords with password verification against the original access point
+* Both attacks can be enabled at the same time, subject to the single-radio limitations below
+* Digest-authenticated admin interface with per-boot CSRF tokens, login throttling, and
+  `no-store` security headers
+* Automatic recovery from every verification outcome, so the device cannot get stuck on a
+  result page nobody opens
+* **Capture log:** every password the portal receives is kept (uptime, SSID, password, result), not
+  just the last successful one, and the admin panel shows the whole list
+* A screen-by-screen before/after reference in [`docs/ui-preview.html`](docs/ui-preview.html)
+
+## Disclaimer
+
 The source code given in this public repo is for educational use only and should only be used against your own networks and devices!<br>
-Please check the legal regulations in your country before using it.
+Please check the legal regulations in your country before using it. You are responsible for obtaining explicit authorization before testing any network you do not own.
+
+## Requirements
+
+* An ESP8266 board supported by the deauther board package (for example a DSTIKE deauther, NodeMCU, or WEMOS D1 mini)
+* 2.4 GHz WiFi network to test (the ESP8266 has no 5 GHz radio)
+* Arduino IDE
+* A serial monitor at **115200 baud** if you want to see status/debug output
 
 ## Install using Arduino IDE
-1. Install Arduino IDE
-2. In Arduino go to `File` -> `Preferences` add this URL to `Additional Boards Manager URLs` ->
-   `https://raw.githubusercontent.com/SpacehuhnTech/arduino/main/package_spacehuhn_index.json`  
-3. In Arduino go to `Tools` -> `Board` -> `Boards Manager` search for and install the `deauther` package  
-4. Download and open [PhiSiFi](https://github.com/p3tr0s/PhiSiFi/blob/main/ESP8266_PhiSiFi.ino) with Arduino IDE
-6. Select an `ESP8266 Deauther` board in Arduino under `tools` -> `board`
-7. Connect your device and select the serial port in Arduino under `tools` -> `port`
-8. Click Upload button
 
-# How to use:
-- Connect to the AP named `WiPhi_34732` with password `d347h320` from your phone/PC.
-- Select the target AP you want to attack (list of available APs refreshes every 30secs - page reload is required).
-- Click the Start Deauthing button to start kicking devices off the selected network.
-- Click the Start Evil-Twin button and optionally reconnect to the newly created AP named same as your target (will be open).
-- You can stop any of the attacks by visiting `192.168.4.1/admin` while conected to Evil-Twin AP or by resetting the ESP8266.
-- Once a correct password is found, AP will be restarted with default ssid `WiPhi_34732` / `d347h320` and at the bottom of a table you should be able to see something like "Successfully got password for - `TARGET_SSID` - `PASSWORD`
-   - If you power down / hard reset the gathered info will be lost
- 
-# It doesn't work for me:
-- For starters, I don't really care - it's something I did for fun and a POC that worked on my test surface and I do not provide any support for.
-- Follow SpaceHuhn and read his blog https://blog.spacehuhn.com/deauth-attack-not-working to learn about the attack.
-- If you can offer some input on what you think is wrong feel free to let me know and I will try, at some point, to fix it.
+1. Install Arduino IDE.
+2. In Arduino go to `File` -> `Preferences` and add this URL to `Additional Boards Manager URLs`:
+   `https://raw.githubusercontent.com/SpacehuhnTech/arduino/main/package_spacehuhn_index.json`
+3. In Arduino go to `Tools` -> `Board` -> `Boards Manager`, search for the `deauther` package and install it.
+4. Download this repository and open `ESP8266_PhiSiFi.ino` with Arduino IDE.
+5. Select the board entry that matches your hardware under `Tools` -> `Board` (for example `DSTIKE Deauther`, `NodeMCU`, or `Generic ESP8266 Module`, depending on the installed package version).
+6. Connect your device and select its serial port under `Tools` -> `Port`.
+7. Click the Upload button.
 
-## Credits:
-* https://github.com/SpacehuhnTech/esp8266_deauther
-* https://github.com/M1z23R/ESP8266-EvilTwin
-* https://github.com/adamff1/ESP8266-Captive-Portal
+### Compile-time configuration
 
-## License 
-This software is licensed under the [MIT License](https://opensource.org/licenses/MIT).
+The defaults match the original firmware. Override them at the top of `ESP8266_PhiSiFi.ino` if needed:
+
+| Macro | Default | Purpose |
+| --- | --- | --- |
+| `PHISIFI_VERSION` | `1.1.0` | Version shown on serial and in the admin panel |
+| `PHISIFI_AP_SSID` | `WiPhi_34732` | Operator access-point name |
+| `PHISIFI_AP_PASSWORD` | `d347h320` | Operator access-point password (minimum 8 characters) |
+| `PHISIFI_ADMIN_USER` | `admin` | Admin web-interface username |
+| `PHISIFI_ADMIN_PASSWORD` | `PHISIFI_AP_PASSWORD` | Admin web-interface password |
+| `PHISIFI_AUTH_REALM` | `PhiSiFi Admin` | Digest-auth realm shown by the browser login dialog |
+| `PHISIFI_MAX_NETWORKS` | `16` | Number of scan results kept in memory |
+| `PHISIFI_MAX_ATTEMPTS` | `32` | Password attempts kept in the capture log (~104 bytes of RAM each) |
+| `PHISIFI_SCAN_INTERVAL_MS` | `15000` | Delay between background network scans (idle only) |
+| `PHISIFI_VERIFY_TIMEOUT_MS` | `15000` | Maximum time to wait for a password verification |
+| `PHISIFI_VERIFY_SETTLE_MS` | `500` | Grace period before reading connection state, so stale pre-verification state is ignored |
+| `PHISIFI_SCAN_WAIT_TIMEOUT_MS` | `10000` | How long a submitted password may wait for an in-flight scan |
+| `PHISIFI_VERIFY_RESULT_WAIT_MS` | `60000` | How long an unread result stays available before the device recovers |
+| `PHISIFI_VERIFY_MIN_INTERVAL_MS` | `3000` | Minimum delay between password submissions |
+| `PHISIFI_AUTH_MAX_FAILURES` | `5` | Failed admin logins before a temporary lockout |
+| `PHISIFI_AUTH_LOCKOUT_MS` | `60000` | Admin lockout duration |
+| `PHISIFI_ENABLE_PROMISCUOUS` | `0` | Enables promiscuous mode; not needed for packet injection |
+| `PHISIFI_DEBUG` | `0` | Verbose serial output (deauth packet summaries, per-2-second link state) |
+
+Change the default AP/admin credentials before using the device outside an isolated lab.
+
+## How to use
+
+1. Connect to the AP named `WiPhi_34732` with password `d347h320` from your phone/PC.
+2. Open `http://192.168.4.1/` and log in with username `admin` and password `d347h320`. The browser
+   shows an HTTP **Digest** login dialog, so the password itself is never sent over the air.
+3. Select the target AP you want to attack. The list is populated by a scan at boot and refreshed
+   on demand with **Refresh scan**; it is not refreshed in the background while an attack runs.
+4. Click **Start Deauthing** to start kicking devices off the selected network.
+5. Click **Start Evil-Twin** and reconnect to the newly created open AP named after your target.
+6. You can stop either attack from `http://192.168.4.1/admin` while connected to the Evil-Twin AP
+   (the admin login is still required), or by resetting the ESP8266.
+7. When a correct password is found, the result page confirms it and the AP is restarted with the
+   default SSID `WiPhi_34732` / password `d347h320`. The success line is printed to serial:
+   `Successfully got password for: TARGET_SSID Password: PASSWORD`
+8. **Every attempt is kept**, not just the last successful one. The admin panel shows a
+   *Captured attempts* table with the uptime, SSID, password and result of each submission
+   (`correct`, `wrong`, `unreachable`, `invalid`, `skipped` or `pending`), newest first, plus a
+   total and a count of correct passwords. The table holds `PHISIFI_MAX_ATTEMPTS` entries (32 by
+   default); when it is full the oldest attempt is dropped, and submitting the same password again
+   refreshes that row instead of consuming a second slot.
+9. The log lives in RAM only. Powering down or hard-resetting clears it, and **Clear captured
+   passwords** in the admin panel wipes it without a reboot. Wi-Fi credential persistence is
+   explicitly disabled, so no submitted password is written to SDK flash.
+10. Each resolved attempt is also printed to serial as
+   `[attempt] TARGET_SSID / PASSWORD -> correct|wrong|unreachable`, which is the only unbounded
+   record (the serial log, not the device).
+
+### Verification states
+
+Every attempt ends in a state that recovers by itself, so the device can never sit on a result page
+forever:
+
+| State | Meaning | Recovery |
+| --- | --- | --- |
+| `preparing` | A password arrived while a scan still owns the radio | starts as soon as the scan ends, or fails after `PHISIFI_SCAN_WAIT_TIMEOUT_MS` |
+| `in-progress` | The station interface is associating with the target | resolves on success, failure, or `PHISIFI_VERIFY_TIMEOUT_MS` |
+| `success` | Correct password captured | reading `/result` or `PHISIFI_VERIFY_RESULT_WAIT_MS` restores the default AP |
+| `failed` | Wrong password or unreachable target | reading `/result` or `PHISIFI_VERIFY_RESULT_WAIT_MS` returns to idle |
+
+Deauthing is an operator choice stored separately from the verification state: an attempt pauses
+transmissions but never rewrites the setting, so a failed password resumes deauthing while a
+successful one stops the attack.
+
+## Limitations and safety notes
+
+* The ESP8266 has one 2.4 GHz radio. Deauthentication changes the radio channel, so running deauth
+  and the Evil-Twin AP at the same time works reliably only when the target and the Evil-Twin
+  clients can share that channel.
+* WPA3-only, enterprise, and management-frame-protected (802.11w/PMF) networks may not be vulnerable
+  to deauthentication or may not accept the verification attempt.
+* The Evil-Twin AP is open by design so victims can connect, and the admin interface is reachable
+  from it. Digest authentication and CSRF tokens protect the login, but HTTP is still plaintext: a
+  client on the same open AP can observe and potentially replay traffic, and it can learn the
+  existence of the admin panel. Treat the device as lab equipment and change the default
+  credentials.
+* Failed admin logins are throttled globally (`PHISIFI_AUTH_MAX_FAILURES` failures lock the login
+  for `PHISIFI_AUTH_LOCKOUT_MS`). An attacker on the open AP can therefore also lock the operator
+  out for a minute at a time; wait for the lockout to expire instead of rebooting.
+* The CSRF token is generated per boot. After a reboot, an admin tab that was already open posts a
+  stale token and receives `403 Invalid or missing CSRF token`; reload the page to continue.
+* Password verification pauses background scanning and deauthing until the result is known. A wrong
+  password returns the victim to the captive portal and resumes the previous deauth state.
+* Passwords are submitted at most once every `PHISIFI_VERIFY_MIN_INTERVAL_MS`; a victim that retries
+  too quickly receives `429 Too many attempts`.
+* The capture log is RAM-only and bounded by `PHISIFI_MAX_ATTEMPTS`. A reboot loses it, and attempts
+  beyond the capacity drop the oldest row. It is never written to flash, so a captured password
+  cannot be recovered from the device after a power cycle — copy it from the admin panel or the
+  serial log.
+* If the selected AP disappears from the latest scan, deauthing stops automatically and the admin
+  panel asks you to refresh and reselect. The Evil-Twin AP is left untouched.
+* Only test networks you own or have explicit written permission to assess.
+
+## UI reference
+
+[`docs/ui-preview.html`](docs/ui-preview.html) renders every screen of the firmware — the captive
+portal, the verification pages, every admin-panel state, the auth prompt, the lockout and the new
+confirmation pages — side by side before and after the hardening changes. It is a self-contained
+document generated from the page templates of both versions; open it in a browser:
+
+```sh
+python3 -m http.server 8000 --directory docs   # then open http://localhost:8000/ui-preview.html
+```
+
+Regenerate it after changing a page template (the script reads the baseline from git, so it stays in
+sync with the code):
+
+```sh
+python3 tools/gen_ui_preview.py
+```
+
+## Development
+
+Host-side unit tests cover the pure helpers and the verification state machine:
+
+* HTML escaping, BSSID formatting, password validation, and network-row rendering
+* every `advanceVerify()` transition, including the timeout recoveries that keep the device from
+  getting stuck
+* the login/submission throttle, including its `millis()` wrap-around behaviour
+* the capture log: ring-buffer eviction, de-duplication, result updates, field truncation, and the
+  uptime formatter
+
+They do not require an ESP8266 toolchain:
+
+```sh
+make test     # build and run the host tests
+make lint     # optional cppcheck pass over the host-testable sources
+make preview  # regenerate docs/ui-preview.html
+make clean    # remove the test binary
+```
+
+CI (`.github/workflows/ci.yml`) runs the host tests, `cppcheck` on the host-testable sources,
+and compiles the sketch for several ESP8266 targets, once with the default configuration and once
+with `PHISIFI_DEBUG=1`. A compile against the Spacehuhn deauther board package runs as a
+best-effort, non-blocking job.
+
+### Repository layout
+
+| Path | Contents |
+| --- | --- |
+| `ESP8266_PhiSiFi.ino` | Firmware: radio, captive portal, admin panel, verification state machine |
+| `phisifi_core.h`, `phisifi_core.cpp` | Host-testable helpers: escaping, formatting, state reducer, throttle, capture log |
+| `tests/test_phisifi_core.cpp` | Unit tests (`make test`) |
+| `tools/gen_ui_preview.py` | Regenerates `docs/ui-preview.html` from the page templates |
+| `docs/ui-preview.html` | Before/after UI reference |
+| `.github/workflows/ci.yml` | CI: host tests, static analysis, ESP8266 compiles |
+| `CHANGELOG.md`, `SECURITY.md`, `LICENSE` | Release, security and licence information |
+
+## Troubleshooting
+
+* If the admin page is empty at first, wait a few seconds for the initial scan and reload.
+* If the attack does not work, follow Spacehuhn's explanation: <https://blog.spacehuhn.com/deauth-attack-not-working>.
+* Verify you selected the correct target BSSID/channel and that your hardware supports packet injection with the deauther core.
+* Serial output at 115200 baud reports successful and failed verifications, one
+  `[attempt] SSID / PASSWORD -> result` line per resolved attempt, and the captured result.
+  Verbose output (`GOOD`/`BAD` link state, deauth frame summaries, scan diagnostics) is disabled by
+  default; build with `-DPHISIFI_DEBUG=1` to enable it.
+* `403 Invalid or missing CSRF token` after a reboot means the tab is stale: reload the page.
+* `429 Too many attempts` on the victim portal means the previous submission was less than
+  `PHISIFI_VERIFY_MIN_INTERVAL_MS` ago; the portal returns to `/` on its own.
+* If the admin login stops accepting credentials, check `PHISIFI_AUTH_LOCKOUT_MS`: the throttle
+  unlocks on its own, no reboot needed.
+* If the AP stays on the Evil-Twin SSID after a correct password, wait up to
+  `PHISIFI_VERIFY_RESULT_WAIT_MS`; the device restores the default AP on its own even when nobody
+  opens `/result`.
+
+## Credits
+
+* <https://github.com/SpacehuhnTech/esp8266_deauther>
+* <https://github.com/M1z23R/ESP8266-EvilTwin>
+* <https://github.com/adamff1/ESP8266-Captive-Portal>
+
+## Security
+
+See [SECURITY.md](SECURITY.md) for the intended-use policy, the reporting process, and the
+limitations that are by design (plaintext HTTP on the open AP, global login lockout, RAM-only
+capture log, per-boot CSRF token).
+
+## License
+
+This software is licensed under the [MIT License](LICENSE). Copyright (c) 2022-2023 p3tr0s
+(original PhiSiFi) and the PhiSiFi contributors; see [LICENSE](LICENSE) for the upstream
+attribution of the derived Evil-Twin and captive-portal code.
 
 ## Donation / Support / Appreciation
+
 <a href="https://www.buymeacoffee.com/p3tr0s"><img src="https://static.vecteezy.com/system/resources/previews/025/222/157/original/shawarma-sandwich-isolated-on-transparent-background-png.png"></a>
