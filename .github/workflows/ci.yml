@@ -96,7 +96,7 @@ jobs:
           for board in generic nodemcuv2; do
             log="/tmp/build-$board.log"
             if [ -f "$log" ]; then
-              tail -n 24 "$log" | while IFS= read -r line; do
+              sed -n '/Sketch uses/,+12p' "$log" | while IFS= read -r line; do
                 if [ -n "$line" ]; then
                   echo "::notice title=esp8266:$board::$line"
                 fi
