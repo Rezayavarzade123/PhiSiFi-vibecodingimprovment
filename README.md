@@ -36,21 +36,71 @@ Please check the legal regulations in your country before using it. You are resp
 
 ## Requirements
 
-* An ESP8266 board supported by the deauther board package (for example a DSTIKE deauther, NodeMCU, or WEMOS D1 mini)
-* 2.4 GHz WiFi network to test (the ESP8266 has no 5 GHz radio)
-* Arduino IDE
-* A serial monitor at **115200 baud** if you want to see status/debug output
+* An ESP8266 board with 4 MB of flash: a NodeMCU (ESP-12E), a Wemos D1 mini or a DSTIKE deauther all
+  work. CI compiles the firmware for `esp8266:esp8266:nodemcuv2` and `esp8266:esp8266:generic`.
+* ESP8266 core **3.1.2**, the version CI builds against. The Spacehuhn deauther package also works
+  when you opt out of the 3.x-only status, see below.
+* A 2.4 GHz WiFi network **you own** to test with (the ESP8266 has no 5 GHz radio).
+* Arduino IDE, and a serial monitor at **115200 baud** for the status output.
 
 ## Install using Arduino IDE
 
-1. Install Arduino IDE.
-2. In Arduino go to `File` -> `Preferences` and add this URL to `Additional Boards Manager URLs`:
-   `https://raw.githubusercontent.com/SpacehuhnTech/arduino/main/package_spacehuhn_index.json`
-3. In Arduino go to `Tools` -> `Board` -> `Boards Manager`, search for the `deauther` package and install it.
-4. Download this repository and open `ESP8266_PhiSiFi.ino` with Arduino IDE.
-5. Select the board entry that matches your hardware under `Tools` -> `Board` (for example `DSTIKE Deauther`, `NodeMCU`, or `Generic ESP8266 Module`, depending on the installed package version).
-6. Connect your device and select its serial port under `Tools` -> `Port`.
-7. Click the Upload button.
+### NodeMCU / Wemos D1 mini (recommended)
+
+1. Install the Arduino IDE.
+2. `File` -> `Preferences` -> `Additional Boards Manager URLs`, add:
+   `https://arduino.esp8266.com/stable/package_esp8266com_index.json`
+3. `Tools` -> `Board` -> `Boards Manager`, install **esp8266** version **3.1.2**.
+4. Download this repository and open `ESP8266_PhiSiFi.ino`.
+5. Set these entries under `Tools`:
+
+   | Menu | Value |
+   | --- | --- |
+   | Board | `NodeMCU 1.0 (ESP-12E Module)` |
+   | CPU Frequency | `80 MHz` |
+   | Flash Size | `4 MB (FS:none)` |
+   | Upload Speed | `921600` (`115200` if the upload fails) |
+
+6. Select the port under `Tools` -> `Port` and click **Upload**.
+7. Open the serial monitor at **115200 baud**. After the reset you should see the `PhiSiFi 1.1.1`
+   banner, the scan results, and the access point coming up.
+
+For the record, the build CI produces puts **295 KB of code in flash** (`IROM 294896`, about 28% of
+the 1 MB application slot) and uses **36 KB of the 80 KB RAM (45%)**, attempt log included. IRAM sits
+at 91%, which is normal for this core — the Wi-Fi stack reserves most of it. Every build reprints
+these figures as CI annotations, so you can check the headroom after changing `PHISIFI_MAX_NETWORKS`
+or `PHISIFI_MAX_ATTEMPTS`.
+
+### Spacehuhn deauther board package (alternative)
+
+Only needed if that package is already installed. It ships ESP8266 core 2.x, which has no
+`WL_WRONG_PASSWORD` status, so put this line at the very top of `ESP8266_PhiSiFi.ino` before
+uploading:
+
+```cpp
+#define PHISIFI_NO_WRONG_PASSWORD_STATUS 1
+```
+
+A wrong password is then reported when `PHISIFI_VERIFY_TIMEOUT_MS` expires (15 s) instead of
+immediately. CI compiles this configuration as a best-effort job; core 3.x remains the tested path.
+
+### First boot checklist
+
+1. **Serial:** the `PhiSiFi 1.1.1` banner, then the AP name `WiPhi_34732` and a network scan.
+2. **Portal:** join `WiPhi_34732` (password `d347h320`) and open `http://192.168.4.1/`; the captive
+   portal page appears.
+3. **Admin:** open `http://192.168.4.1/admin` and log in as `admin` / `d347h320` (the browser shows a
+   Digest dialog).
+4. **Scan:** click **Refresh scan** and check that your own network is listed.
+5. **Correct password:** select that network, submit its real password, and follow `/result`; the
+   admin panel shows the attempt as `correct` and serial prints
+   `Successfully got password for: SSID Password: ...`.
+6. **Wrong password:** repeat with a wrong password; the attempt is logged as `wrong` (`unreachable`
+   if the target is out of range or on 5 GHz).
+7. **Clear:** **Clear captured passwords** empties the table without a reboot.
+
+Point 5 and 6 are the whole capture path, and they can be run against a phone hotspot you create —
+no need to touch anyone else's network.
 
 ### Compile-time configuration
 

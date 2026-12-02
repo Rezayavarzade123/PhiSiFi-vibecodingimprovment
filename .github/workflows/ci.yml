@@ -82,11 +82,29 @@ jobs:
 
       - name: Compile default configuration
         run: |
+          set -o pipefail
           for board in generic nodemcuv2; do
             echo "::group::esp8266:esp8266:$board"
             arduino-cli compile --fqbn "esp8266:esp8266:$board" --warnings all \
-              /tmp/phisifi-default/ESP8266_PhiSiFi
+              /tmp/phisifi-default/ESP8266_PhiSiFi 2>&1 | tee "/tmp/build-$board.log"
             echo "::endgroup::"
+          done
+
+      # Flash/RAM figures are annotated so they can be read without the job log.
+      - name: Report memory usage
+        run: |
+          for board in generic nodemcuv2; do
+            log="/tmp/build-$board.log"
+            if [ -f "$log" ]; then
+              # GitHub caps annotations per step, so report the three summary
+              # lines instead of the whole segment table.
+              grep -E "IROM|Variables and constants in RAM|Instruction RAM" "$log" |
+                while IFS= read -r line; do
+                  if [ -n "$line" ]; then
+                    echo "::notice title=esp8266:$board::$line"
+                  fi
+                done
+            fi
           done
 
       - name: Compile with PHISIFI_DEBUG=1
