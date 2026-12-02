@@ -96,7 +96,9 @@ jobs:
           for board in generic nodemcuv2; do
             log="/tmp/build-$board.log"
             if [ -f "$log" ]; then
-              grep -E "SEGMENT|DATA |RODATA|BSS|IROM|IRAM|Variables and constants in RAM" "$log" |
+              # GitHub caps annotations per step, so report the three summary
+              # lines instead of the whole segment table.
+              grep -E "IROM|Variables and constants in RAM|Instruction RAM" "$log" |
                 while IFS= read -r line; do
                   if [ -n "$line" ]; then
                     echo "::notice title=esp8266:$board::$line"
