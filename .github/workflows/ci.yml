@@ -129,11 +129,18 @@ jobs:
           output="$(arduino-cli compile --fqbn "$fqbn" --warnings all \
             /tmp/phisifi-deauther/ESP8266_PhiSiFi 2>&1)"
           status=$?
-          printf '%s\n' "$output" | tail -n 40 | while IFS= read -r line; do
-            if [ -n "$line" ]; then
+          errors="$(printf '%s\n' "$output" | grep -iE 'error:|undefined reference|No such file' | head -n 20)"
+          if [ -n "$errors" ]; then
+            printf '%s\n' "$errors" | while IFS= read -r line; do
               echo "::error::deauther core: $line"
-            fi
-          done
+            done
+          else
+            printf '%s\n' "$output" | tail -n 20 | while IFS= read -r line; do
+              if [ -n "$line" ]; then
+                echo "::error::deauther core: $line"
+              fi
+            done
+          fi
           exit "$status"
 
   docs:

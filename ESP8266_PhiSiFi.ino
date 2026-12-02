@@ -227,8 +227,11 @@ bool bssidUnset(const uint8_t *bssid) {
 
 void clearArray() {
   for (int i = 0; i < PHISIFI_MAX_NETWORKS; i++) {
-    _Network empty = {};
-    _networks[i] = empty;
+    // Explicit per-member reset: aggregate {} initialisation warns under the
+    // stricter boards (the deauther core builds with -Werror).
+    _networks[i].ssid = "";
+    _networks[i].ch = 0;
+    memset(_networks[i].bssid, 0, sizeof(_networks[i].bssid));
   }
 }
 
@@ -390,14 +393,16 @@ void updateScan() {
   if (n > 0) {
     clearArray();
     for (int i = 0; i < n && i < PHISIFI_MAX_NETWORKS; ++i) {
-      _Network network = {};
+      _Network &network = _networks[i];
       network.ssid = WiFi.SSID(i);
+      network.ch = WiFi.channel(i);
+
       const uint8_t *bssid = WiFi.BSSID(i);
       if (bssid != nullptr) {
         memcpy(network.bssid, bssid, 6);
+      } else {
+        memset(network.bssid, 0, sizeof(network.bssid));
       }
-      network.ch = WiFi.channel(i);
-      _networks[i] = network;
     }
     reconcileSelection();
   } else {
