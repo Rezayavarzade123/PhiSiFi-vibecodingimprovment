@@ -27,8 +27,11 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y cppcheck
 
+      # Findings are echoed as workflow annotations, because the raw job log is
+      # not always retrievable through the API.
       - name: Analyse host-testable sources
         run: |
+          set +e
           cppcheck \
             --enable=warning,performance,portability \
             --error-exitcode=1 \
@@ -36,8 +39,15 @@ jobs:
             --suppress=missingIncludeSystem \
             --std=c++11 \
             --quiet \
-            --output-format=github \
-            phisifi_core.cpp tests/test_phisifi_core.cpp
+            --template=gcc \
+            phisifi_core.cpp tests/test_phisifi_core.cpp 2>&1 | tee /tmp/cppcheck.log
+          status=${PIPESTATUS[0]}
+          while IFS= read -r line; do
+            if [ -n "$line" ]; then
+              echo "::error::$line"
+            fi
+          done < /tmp/cppcheck.log
+          exit "$status"
 
   arduino-compile:
     name: Compile ESP8266 sketch
@@ -115,8 +125,16 @@ jobs:
             exit 0
           fi
           echo "Compiling for $fqbn"
-          arduino-cli compile --fqbn "$fqbn" --warnings all \
-            /tmp/phisifi-deauther/ESP8266_PhiSiFi
+          set +e
+          output="$(arduino-cli compile --fqbn "$fqbn" --warnings all \
+            /tmp/phisifi-deauther/ESP8266_PhiSiFi 2>&1)"
+          status=$?
+          printf '%s\n' "$output" | tail -n 40 | while IFS= read -r line; do
+            if [ -n "$line" ]; then
+              echo "::error::deauther core: $line"
+            fi
+          done
+          exit "$status"
 
   docs:
     name: UI preview is in sync
