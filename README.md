@@ -76,6 +76,7 @@ The defaults match the original firmware. Override them at the top of `ESP8266_P
 | `PHISIFI_AUTH_LOCKOUT_MS` | `60000` | Admin lockout duration |
 | `PHISIFI_ENABLE_PROMISCUOUS` | `0` | Enables promiscuous mode; not needed for packet injection |
 | `PHISIFI_DEBUG` | `0` | Verbose serial output (deauth packet summaries, per-2-second link state) |
+| `PHISIFI_NO_WRONG_PASSWORD_STATUS` | `0` | Build against the 2.x core (or the deauther core), which has no `WL_WRONG_PASSWORD`; the wrong password is then classified by the timeout instead |
 
 Change the default AP/admin credentials before using the device outside an isolated lab.
 
@@ -192,7 +193,9 @@ make clean    # remove the test binary
 CI (`.github/workflows/ci.yml`) runs the host tests, `cppcheck` on the host-testable sources,
 and compiles the sketch for several ESP8266 targets, once with the default configuration and once
 with `PHISIFI_DEBUG=1`. A compile against the Spacehuhn deauther board package runs as a
-best-effort, non-blocking job.
+best-effort, non-blocking job; that core predates ESP8266 core 3.x, so the job builds a staged copy
+with `PHISIFI_NO_WRONG_PASSWORD_STATUS=1`. Analyser findings and compiler errors are echoed as
+workflow annotations, so a failed job is readable straight from the checks API.
 
 ### Repository layout
 

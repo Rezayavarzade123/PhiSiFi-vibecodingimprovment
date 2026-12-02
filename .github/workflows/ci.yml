@@ -116,6 +116,9 @@ jobs:
           rm -rf /tmp/phisifi-deauther
           mkdir -p /tmp/phisifi-deauther/ESP8266_PhiSiFi
           cp ESP8266_PhiSiFi.ino phisifi_core.h phisifi_core.cpp /tmp/phisifi-deauther/ESP8266_PhiSiFi/
+          # That core predates ESP8266 3.x, so build the opt-out variant.
+          sed -i '1i #define PHISIFI_NO_WRONG_PASSWORD_STATUS 1' \
+            /tmp/phisifi-deauther/ESP8266_PhiSiFi/ESP8266_PhiSiFi.ino
 
       - name: Compile for the first deauther board that is installed
         run: |
