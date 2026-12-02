@@ -4,7 +4,7 @@ All notable changes to this fork of [PhiSiFi](https://github.com/p3tr0s/PhiSiFi)
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.1.0] - unreleased
+## [1.1.0] - 2026-12-02
 
 Hardening and usability pass over the original firmware. The attacks themselves are unchanged: the
 device still deauthenticates a target AP and runs a captive portal on an Evil-Twin AP, verifying
